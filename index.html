@@ -379,7 +379,21 @@
     </div>
   </div>
 
-  <script>
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+    import { getDatabase, ref, set, onValue, get } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyC--_Mp7hhJr4lrKTcwi6o6_BrD6TXG8Oo",
+      authDomain: "dama-8x8-online.firebaseapp.com",
+      databaseURL: "https://dama-8x8-online-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "dama-8x8-online",
+      storageBucket: "dama-8x8-online.firebasestorage.app",
+      messagingSenderId: "777678793506",
+      appId: "1:777678793506:web:211df5152dec8215bc937b",
+      measurementId: "G-4Y5YFTDEZ5"
+    };
+
     const PIECE_THEMES = {
       morocco: { label: 'المغرب', src: './marocco.png' },
       algeria: { label: 'الجزائر', src: './algeria.png' },
@@ -422,6 +436,18 @@
 
     const roomId = getRoomId();
     const channel = ('BroadcastChannel' in window) ? new BroadcastChannel(`dama_room_${roomId}`) : null;
+
+    let db = null;
+    let roomRef = null;
+    let onlineReady = false;
+    try {
+      const app = initializeApp(firebaseConfig);
+      db = getDatabase(app);
+      roomRef = ref(db, `rooms/${roomId}`);
+      onlineReady = true;
+    } catch {
+      onlineReady = false;
+    }
 
     function loadPieceThemes() {
       try {
@@ -498,10 +524,26 @@
       scoredWinner: null
     };
 
-    function broadcastSync() {
-      if (!channel) return;
-      channel.postMessage({
+    function normalizeBoard(rawBoard) {
+      const board = Array.from({ length: 8 }, () => Array(8).fill(null));
+      if (!Array.isArray(rawBoard)) return board;
+      for (let r = 0; r < 8; r++) {
+        const row = rawBoard[r];
+        if (!Array.isArray(row)) continue;
+        for (let c = 0; c < 8; c++) {
+          const cell = row[c];
+          if (cell && (cell.player === 1 || cell.player === 2)) {
+            board[r][c] = { player: cell.player, king: Boolean(cell.king) };
+          }
+        }
+      }
+      return board;
+    }
+
+    function buildPayload() {
+      return {
         revision,
+        updatedAt: Date.now(),
         themes,
         scores,
         state: {
@@ -512,7 +554,15 @@
           gameOver: state.gameOver,
           scoredWinner: state.scoredWinner
         }
-      });
+      };
+    }
+
+    function broadcastSync() {
+      const payload = buildPayload();
+      if (channel) channel.postMessage(payload);
+      if (onlineReady && roomRef) {
+        set(roomRef, payload).catch(() => {});
+      }
     }
 
     function persistSnapshot(notify = true) {
@@ -540,7 +590,7 @@
         if (!raw || !Array.isArray(raw.state?.board) || raw.state.board.length !== 8) return;
         revision = Number(raw.revision) || 0;
         state = {
-          board: raw.state.board,
+          board: normalizeBoard(raw.state.board),
           turn: raw.state.turn === 2 ? 2 : 1,
           selected: null,
           lockedPiece: raw.state.lockedPiece || null,
@@ -550,6 +600,43 @@
           scoredWinner: raw.state.scoredWinner === 1 || raw.state.scoredWinner === 2 ? raw.state.scoredWinner : null
         };
       } catch {}
+    }
+
+    function applyRemotePayload(data) {
+      if (!data || typeof data.revision !== 'number' || data.revision <= revision) return;
+      revision = data.revision;
+      if (data.themes) {
+        themes = {
+          p1: PIECE_THEMES[data.themes.p1] ? data.themes.p1 : themes.p1,
+          p2: PIECE_THEMES[data.themes.p2] ? data.themes.p2 : themes.p2
+        };
+        savePieceThemes(themes);
+        document.getElementById('flag-p1').value = themes.p1;
+        document.getElementById('flag-p2').value = themes.p2;
+      }
+      if (data.scores) {
+        scores = {
+          p1: Number.isFinite(data.scores.p1) ? Math.max(0, data.scores.p1) : scores.p1,
+          p2: Number.isFinite(data.scores.p2) ? Math.max(0, data.scores.p2) : scores.p2
+        };
+        saveScores(scores);
+      }
+      if (data.state) {
+        state = {
+          ...state,
+          board: normalizeBoard(data.state.board),
+          turn: data.state.turn === 2 ? 2 : 1,
+          lockedPiece: Array.isArray(data.state.lockedPiece) ? data.state.lockedPiece : null,
+          lastMove: data.state.lastMove || null,
+          gameOver: Boolean(data.state.gameOver),
+          scoredWinner: data.state.scoredWinner === 1 || data.state.scoredWinner === 2 ? data.state.scoredWinner : null,
+          selected: null
+        };
+        try {
+          localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify({ revision, state }));
+        } catch {}
+      }
+      renderAll();
     }
 
     function cloneBoard(b) { return b.map(row => row.map(cell => (cell ? { ...cell } : null))); }
@@ -830,39 +917,29 @@
     }
 
     if (channel) {
-      channel.onmessage = (ev) => {
-        const data = ev.data;
-        if (!data || typeof data.revision !== 'number' || data.revision <= revision) return;
-        revision = data.revision;
-        if (data.themes) {
-          themes = data.themes;
-          savePieceThemes(themes);
-          document.getElementById('flag-p1').value = themes.p1;
-          document.getElementById('flag-p2').value = themes.p2;
-        }
-        if (data.scores) {
-          scores = data.scores;
-          saveScores(scores);
-        }
-        if (data.state) {
-          state = {
-            ...state,
-            board: data.state.board,
-            turn: data.state.turn,
-            lockedPiece: data.state.lockedPiece,
-            lastMove: data.state.lastMove,
-            gameOver: data.state.gameOver,
-            scoredWinner: data.state.scoredWinner ?? null,
-            selected: null
-          };
-        }
-        renderAll();
-      };
+      channel.onmessage = (ev) => applyRemotePayload(ev.data);
+    }
+
+    if (onlineReady && roomRef) {
+      get(roomRef)
+        .then((snap) => {
+          if (snap.exists()) {
+            applyRemotePayload(snap.val());
+          } else {
+            broadcastSync();
+          }
+        })
+        .catch(() => {});
+
+      onValue(roomRef, (snap) => {
+        if (snap.exists()) applyRemotePayload(snap.val());
+      });
     }
 
     const modal = document.getElementById('settings-modal');
     document.getElementById('btn-settings').addEventListener('click', () => {
-      document.getElementById('room-note').textContent = `الغرفة: ${roomId}`;
+      const mode = onlineReady ? 'أونلاين (Firebase)' : 'محلي فقط';
+      document.getElementById('room-note').textContent = `الغرفة: ${roomId} • ${mode}`;
       modal.classList.add('open');
     });
     document.getElementById('btn-close-settings').addEventListener('click', () => modal.classList.remove('open'));
