@@ -1,9 +1,10 @@
-const CACHE_NAME = 'dama-8x8-clubs-v5';
+const CACHE_NAME = 'dama-8x8-clubs-v6';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon.png',
+  './amazigh.png',
   './algeria.png',
   './atleticomadrid.png',
   './barcelona.png',
@@ -36,7 +37,6 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
   event.respondWith(
     caches.match(event.request).then((cached) => cached || fetch(event.request))
   );
