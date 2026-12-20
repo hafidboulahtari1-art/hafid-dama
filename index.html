@@ -313,6 +313,22 @@
     .modal-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .modal-btn.full { grid-column: 1 / -1; }
     .modal-note { font-size: 0.78rem; color: var(--muted); text-align: center; min-height: 18px; }
+
+    .pin-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 1rem;
+      text-align: center;
+      letter-spacing: 0.25em;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .pin-input:focus { border-color: var(--accent); }
   </style>
 </head>
 <body>
@@ -350,6 +366,20 @@
     </div>
   </div>
 
+  <div id="pin-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="رمز الإعدادات">
+    <div class="modal">
+      <div class="modal-header">
+        <span>رمز الإعدادات السري</span>
+        <button id="btn-close-pin" class="modal-btn" type="button" style="padding:4px 10px;">✕</button>
+      </div>
+      <input id="pin-input" class="pin-input" type="password" inputmode="numeric" maxlength="10" placeholder="••••" autocomplete="off" />
+      <div class="modal-actions">
+        <button id="btn-unlock-pin" class="modal-btn full" type="button">فتح الإعدادات</button>
+      </div>
+      <div id="pin-note" class="modal-note"></div>
+    </div>
+  </div>
+
   <div id="settings-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="الإعدادات">
     <div class="modal">
       <div class="modal-header">
@@ -362,6 +392,7 @@
         <button id="btn-sound" class="modal-btn" type="button">الصوت: تشغيل</button>
         <button id="btn-reset-scores" class="modal-btn" type="button">تصفير النتيجة</button>
         <button id="btn-copy-link" class="modal-btn full" type="button">نسخ رابط الغرفة</button>
+        <button id="btn-lock-settings" class="modal-btn full" type="button">قفل الإعدادات</button>
       </div>
       <div id="room-note" class="modal-note"></div>
     </div>
@@ -381,6 +412,9 @@
       appId: "1:777678793506:web:211df5152dec8215bc937b",
       measurementId: "G-4Y5YFTDEZ5"
     };
+
+    const SETTINGS_PIN = '0001';
+    const PIN_UNLOCK_KEY = 'dama_settings_unlocked_v1';
 
     const PIECE_THEMES = {
       morocco: { label: 'المغرب', src: './marocco.png' },
@@ -424,10 +458,6 @@
     }
 
     const roomId = getRoomId();
-    const isHost = new URLSearchParams(window.location.search).get('host') === '1' || localStorage.getItem('dama_host_mode') === '1';
-    if (isHost) localStorage.setItem('dama_host_mode', '1');
-    document.getElementById('btn-copy-link').style.display = isHost ? '' : 'none';
-
     const clientId = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
     const channel = ('BroadcastChannel' in window) ? new BroadcastChannel(`dama_room_${roomId}`) : null;
 
@@ -955,11 +985,56 @@
     }
 
     const modal = document.getElementById('settings-modal');
-    document.getElementById('btn-settings').addEventListener('click', () => {
+    const pinModal = document.getElementById('pin-modal');
+    const pinInput = document.getElementById('pin-input');
+    const pinNote = document.getElementById('pin-note');
+
+    function openSettingsModal() {
       const mode = onlineReady ? 'أونلاين (Firebase)' : 'محلي فقط';
       document.getElementById('room-note').textContent = `الغرفة: ${roomId} • ${mode}`;
       modal.classList.add('open');
+    }
+
+    function isSettingsUnlocked() {
+      try {
+        return localStorage.getItem(PIN_UNLOCK_KEY) === '1';
+      } catch {
+        return false;
+      }
+    }
+
+    document.getElementById('btn-settings').addEventListener('click', () => {
+      if (isSettingsUnlocked()) {
+        openSettingsModal();
+        return;
+      }
+      pinInput.value = '';
+      pinNote.textContent = 'أدخل الرمز السري لفتح الإعدادات';
+      pinModal.classList.add('open');
+      setTimeout(() => pinInput.focus(), 50);
     });
+
+    function verifyPin() {
+      if (pinInput.value.trim() === SETTINGS_PIN) {
+        try { localStorage.setItem(PIN_UNLOCK_KEY, '1'); } catch {}
+        pinModal.classList.remove('open');
+        openSettingsModal();
+      } else {
+        pinNote.textContent = 'الرمز غير صحيح';
+        pinInput.select();
+      }
+    }
+
+    document.getElementById('btn-unlock-pin').addEventListener('click', verifyPin);
+    pinInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') verifyPin(); });
+    document.getElementById('btn-close-pin').addEventListener('click', () => pinModal.classList.remove('open'));
+    pinModal.addEventListener('click', (e) => { if (e.target === pinModal) pinModal.classList.remove('open'); });
+
+    document.getElementById('btn-lock-settings').addEventListener('click', () => {
+      try { localStorage.removeItem(PIN_UNLOCK_KEY); } catch {}
+      modal.classList.remove('open');
+    });
+
     document.getElementById('btn-close-settings').addEventListener('click', () => modal.classList.remove('open'));
     modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('open'); });
 
