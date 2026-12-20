@@ -51,19 +51,8 @@
       width: 100%;
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: center;
       gap: 8px;
-    }
-
-    .status-chip {
-      background: var(--panel);
-      border: 1px solid rgba(255,255,255,0.12);
-      border-radius: 999px;
-      padding: 6px 14px;
-      font-size: 0.85rem;
-      font-weight: 700;
-      color: var(--accent);
-      white-space: nowrap;
     }
 
     .settings-btn {
@@ -71,8 +60,8 @@
       color: var(--text);
       border: 1px solid rgba(255,255,255,0.16);
       border-radius: 10px;
-      padding: 7px 14px;
-      font-size: 0.86rem;
+      padding: 7px 18px;
+      font-size: 0.88rem;
       font-weight: 700;
       cursor: pointer;
       font-family: inherit;
@@ -329,7 +318,6 @@
 <body>
   <div class="stage">
     <div class="top-bar">
-      <div id="status" class="status-chip">دور اللاعب 1</div>
       <button id="btn-settings" class="settings-btn" type="button">الإعدادات</button>
     </div>
 
@@ -857,16 +845,6 @@
 
       document.getElementById('slot-1').classList.toggle('active', state.turn === 1 && !state.gameOver);
       document.getElementById('slot-2').classList.toggle('active', state.turn === 2 && !state.gameOver);
-
-      const statusEl = document.getElementById('status');
-      if (state.gameOver) {
-        const winner = state.scoredWinner || (state.turn === 1 ? 2 : 1);
-        statusEl.textContent = `فاز اللاعب ${winner}`;
-      } else if (state.lockedPiece) {
-        statusEl.textContent = `إكمال أكل — لاعب ${state.turn}`;
-      } else {
-        statusEl.textContent = `دور اللاعب ${state.turn}`;
-      }
     }
 
     function renderBoard() {
