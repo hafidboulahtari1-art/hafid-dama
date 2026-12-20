@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dama-8x8-clubs-v4';
+const CACHE_NAME = 'dama-8x8-clubs-v5';
 const ASSETS = [
   './',
   './index.html',
