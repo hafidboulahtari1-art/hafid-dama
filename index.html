@@ -229,6 +229,16 @@
 
     .piece img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
+    .piece img.zoom-morocco,
+    .mini-token img.zoom-morocco {
+      transform: scale(1.34);
+    }
+
+    .piece img.zoom-city,
+    .mini-token img.zoom-city {
+      transform: scale(1.30);
+    }
+
     .piece.forced {
       box-shadow: 0 0 0 3px #ef4444, 0 0 14px rgba(239, 68, 68, 0.85);
       animation: pulse 1.1s infinite alternate;
@@ -323,7 +333,6 @@
       <button id="btn-settings" class="settings-btn" type="button">الإعدادات</button>
     </div>
 
-    <!-- اللاعب 2 في وسط أعلى الرقعة -->
     <div id="slot-2" class="player-slot">
       <div class="flag-picker-wrap">
         <div id="mini-2" class="mini-token"></div>
@@ -340,7 +349,6 @@
       <div id="board" class="board" role="grid" aria-label="رقعة الدامة"></div>
     </div>
 
-    <!-- اللاعب 1 في وسط أسفل الرقعة -->
     <div id="slot-1" class="player-slot active">
       <div class="flag-picker-wrap">
         <div id="mini-1" class="mini-token"></div>
@@ -394,7 +402,10 @@
 
     function renderThemeMarkup(key) {
       const t = PIECE_THEMES[key] || PIECE_THEMES.morocco;
-      return `<img src="${t.src}" alt="${t.label}" loading="lazy" onerror="this.style.opacity='0.35'" />`;
+      const zoomClass =
+        key === 'morocco' ? ' class="zoom-morocco"' :
+        key === 'manchestercity' ? ' class="zoom-city"' : '';
+      return `<img${zoomClass} src="${t.src}" alt="${t.label}" loading="lazy" onerror="this.style.opacity='0.35'" />`;
     }
 
     function getRoomId() {
