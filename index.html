@@ -820,7 +820,8 @@
         promoted = true;
       }
 
-      if (captured && getCapturesForPiece(state.board, tr, tc).length > 0) {
+      // إذا أصبح البندق ملكاً في هذه النقلة فلا يستمر في الأكل مباشرة، بل ينتقل الدور
+      if (!promoted && captured && getCapturesForPiece(state.board, tr, tc).length > 0) {
         state.lockedPiece = [tr, tc];
         state.selected = [tr, tc];
         playTone(620, 0.11);
